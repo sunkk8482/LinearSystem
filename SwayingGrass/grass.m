@@ -15,14 +15,20 @@ vel_conv=8;%시간에 따른 감소 변화
 psi2 = (40/180*pi)*(sin(2*pi*f*t)); %사인파 생성
 
 figure(1); clf
-C=imread('grass.jpg');
-image(C);
+script_dir = fileparts(mfilename('fullpath'));
+wall_path = fullfile(script_dir, 'grass.jpg');
+ground_path = fullfile(script_dir, 'grasss.png');
+% Use simple colors when optional texture files are unavailable.
+if isfile(wall_path) && isfile(ground_path)
+    cdata = flip(imread(wall_path), 1);
+    cdatar = flip(cdata, 2);
+    ccdata = flip(imread(ground_path), 1);
+else
+    cdata = repmat(reshape([0.55 0.75 0.9], 1, 1, 3), 2, 2);
+    cdatar = cdata;
+    ccdata = repmat(reshape([0.35 0.6 0.25], 1, 1, 3), 2, 2);
+end
 hold on
-
-cdata = flipdim( imread('grass.jpg'), 1 );
-cdatar = flipdim( cdata, 2 );
-
-ccdata = flipdim( imread('grasss.png'), 1 );
 
 % % back
 surface([11 -3; 11 -3], [-3 -3;-3 -3 ], [0 0; 8 8], ...
@@ -41,10 +47,10 @@ for mm=1:num_grass
     ax{mm}=plot3(x(1,:),x(1,:),x(1,:),'-r','LineWidth',4);
     x_cor(mm)=rem((mm-1),5)*2;
     y_cor(mm)=fix((mm-1)/5)*2;
-    ax_wind=plot(0,0,'-b','LineWidth',2); %바람
-    ax_wind2=plot(0,0,'-g','LineWidth',2);
 end
 
+ax_wind = plot(NaN, NaN, '-b', 'LineWidth', 2);
+ax_wind2 = plot(NaN, NaN, '-g', 'LineWidth', 2);
 box on; grid on;
 xlim([-3 11]); ylim([-3 11]); zlim([0 8]);
 xlabel('x');ylabel('y');zlabel('z'); 
@@ -73,6 +79,7 @@ for pp=[0 30 45 80] %pp로 바람의 방향 조절
     xy_dist_old=ones(num_grass,1)*10;
     xy_dist_old2=ones(num_grass,1)*10;
    for j=1:length(t)
+        if ~isgraphics(ax_wind), return; end
         %for  j=1:100
         wind_x=t(j)*2-5;
         wind_y=tan(wind_direction)*wind_x;
@@ -126,15 +133,14 @@ for pp=[0 30 45 80] %pp로 바람의 방향 조절
             ax{mm}.XData=y{mm}(1,:)+x_cor(mm);
             ax{mm}.YData=y{mm}(2,:)+y_cor(mm);
             ax{mm}.ZData=y{mm}(3,:);
-            ax_wind.XData=wind_x_c;
-            ax_wind.YData=wind_y_c;
-            ax_wind2.XData=wind_x2_c;
-            ax_wind2.YData=wind_y2_c;
-            refresh
             t_vector(mm)=t_vector(mm)+dt;
             t2_vector(mm)=t2_vector(mm)+dt;
-            drawnow limitrate
         end
-        
+        ax_wind.XData=wind_x_c;
+        ax_wind.YData=wind_y_c;
+        ax_wind2.XData=wind_x2_c;
+        ax_wind2.YData=wind_y2_c;
+        drawnow limitrate
+        if ~isgraphics(ax_wind), return; end
     end
 end

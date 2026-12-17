@@ -1,4 +1,4 @@
-﻿# Linear System MATLAB 예제
+# Linear System MATLAB 예제
 
 동차 좌표와 회전·이동 변환을 3차원 애니메이션으로 살펴보는 MATLAB 예제 모음입니다.
 
