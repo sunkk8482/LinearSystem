@@ -1,23 +1,21 @@
-clear all;clc;
-video_file=VideoWriter('test.avi');
+clear; clc;
+script_dir = fileparts(mfilename('fullpath'));
+model_path = fullfile(script_dir, 'vw_gti_flowalistik_v2.stl');
+if ~isfile(model_path)
+    error('CarProject:MissingModel', 'Place vw_gti_flowalistik_v2.stl in %s.', script_dir);
+end
+video_file=VideoWriter(fullfile(script_dir, 'test.avi'));
 video_file.FrameRate=20;
 open(video_file);
+video_cleanup = onCleanup(@() close(video_file));
 
-car_data=stlread('vw_gti_flowalistik_v2.stl');
+mesh = stlread(model_path);
+if isa(mesh, 'triangulation')
+    car_data = struct('faces', mesh.ConnectivityList, 'vertices', mesh.Points);
+else
+    car_data = mesh;
+end
 figure(1); clf;
-
-
-car_data_1=car_data;
-car_data_2=car_data;
-car_data_3=car_data;
-car_data_4=car_data;
-car_data_5=car_data;
-car_data_6=car_data;
-car_data_7=car_data;
-car_data_8=car_data;
-car_data_9=car_data;
-
-my_data=car_data;
 
 
 car_x=car_data.vertices(:,1)';
@@ -43,32 +41,19 @@ R_down_road=[cos(car_yaw) -sin(car_yaw) 0 90;
     0 0 1 0;
     0 0 0 1];
 
-for i=1:1:5
-    offset{i}=[0 0 0 0
-        0 0 0 400+(i*200)
-        0 0 0 0
-        0 0 0 0];
+% Four cars travel down the road and five travel up it.
+cars = cell(1, 10);
+for i = 1:4
+    transform = R_down_road;
+    transform(2, 4) = 400 + i * 200;
+    cars{i} = transform * car;
 end
-for i=1:1:5
-    yoffset{i}=[0 0 0 0
-        0 0 0 i*-200
-        0 0 0 0
-        0 0 0 0];
+for i = 1:5
+    transform = R_up_road;
+    transform(2, 4) = -i * 200;
+    cars{4 + i} = transform * car;
 end
-
-car_down_1=(R_down_road+offset{1})*car;
-car_down_2=(R_down_road+offset{2})*car;
-car_down_3=(R_down_road+offset{3})*car;
-car_down_4=(R_down_road+offset{4})*car;
-
-car_up_1=(R_up_road+yoffset{1})*car;
-car_up_2=(R_up_road+yoffset{2})*car;
-car_up_3=(R_up_road+yoffset{3})*car;
-car_up_4=(R_up_road+yoffset{4})*car;
-car_up_5=(R_up_road+yoffset{5})*car;
-
-car_my=R_my*car;
-
+cars{10} = R_my * car;
 
 
 for n=0:1:300
@@ -102,40 +87,26 @@ for n=0:1:300
     0 0 0 1];
 
 
-    car_down_1=R_go_right*car_down_1;
-    car_down_2=R_go_right*car_down_2;
-    car_down_3=R_go_right*car_down_3;
-    car_down_4=R_go_right*car_down_4;
-
-    car_up_1=R_go_left*car_up_1;
-    car_up_2=R_go_left*car_up_2;
-    car_up_3=R_go_left*car_up_3;
-    car_up_4=R_go_left*car_up_4;
-    car_up_5=R_go_left*car_up_5;
-
-    if(n<80)
-    car_my=R_my_straight*car_my;
+    for i = 1:4
+        cars{i} = R_go_right * cars{i};
     end
-
-    if(n>=160) && (n<=189)
-        car_my=R_my_turn*car_my;
+    for i = 5:9
+        cars{i} = R_go_left * cars{i};
     end
-
-    if(n>=189)
-        car_my=R_my_straight2*car_my;
+    if n < 80
+        cars{10} = R_my_straight * cars{10};
     end
-    car_data_1.vertices = car_down_1([1:3],:)';
-    car_data_2.vertices = car_down_2([1:3],:)';
-    car_data_3.vertices = car_down_3([1:3],:)';
-    car_data_4.vertices = car_down_4([1:3],:)';
-
-    car_data_5.vertices=car_up_1([1:3],:)';
-    car_data_6.vertices=car_up_2([1:3],:)';
-    car_data_7.vertices=car_up_3([1:3],:)';
-    car_data_8.vertices=car_up_4([1:3],:)';
-    car_data_9.vertices=car_up_5([1:3],:)';
-
-    my_data.vertices=car_my([1:3],:)';
+    if n >= 160 && n <= 189
+        cars{10} = R_my_turn * cars{10};
+    end
+    if n >= 189
+        cars{10} = R_my_straight2 * cars{10};
+    end
+    meshes = repmat(car_data, 1, numel(cars));
+    for i = 1:numel(cars)
+        vertices = cars{i};
+        meshes(i).vertices = vertices(1:3, :)';
+    end
 
     subplot(2,2,1);
 
@@ -143,17 +114,17 @@ for n=0:1:300
 
 
     
-    patch(car_data_1,'FaceColor','r','EdgeColor','b');
-    patch(car_data_2,'FaceColor','r','EdgeColor','r');
-    patch(car_data_3,'FaceColor','r','EdgeColor','r');
-    patch(car_data_4,'FaceColor','r','EdgeColor','b');
-    patch(car_data_5,'FaceColor','r','EdgeColor','r');
-    patch(car_data_6,'FaceColor','r','EdgeColor','r');
-    patch(car_data_7,'FaceColor','r','EdgeColor','b');
-    patch(car_data_8,'FaceColor','r','EdgeColor','r');
-    patch(car_data_9,'FaceColor','r','EdgeColor','r');
+    patch(meshes(1),'FaceColor','r','EdgeColor','b');
+    patch(meshes(2),'FaceColor','r','EdgeColor','r');
+    patch(meshes(3),'FaceColor','r','EdgeColor','r');
+    patch(meshes(4),'FaceColor','r','EdgeColor','b');
+    patch(meshes(5),'FaceColor','r','EdgeColor','r');
+    patch(meshes(6),'FaceColor','r','EdgeColor','r');
+    patch(meshes(7),'FaceColor','r','EdgeColor','b');
+    patch(meshes(8),'FaceColor','r','EdgeColor','r');
+    patch(meshes(9),'FaceColor','r','EdgeColor','r');
 
-    patch(my_data,'FaceColor','y','EdgeColor','y');
+    patch(meshes(10),'FaceColor','y','EdgeColor','y');
 
     axis([-500 500 -500 500 0 50]);
     xlabel('x')
@@ -177,17 +148,17 @@ for n=0:1:300
 
     axis equal; hold on;
     
-    patch(car_data_1,'FaceColor','k','EdgeColor','k');
-    patch(car_data_2,'FaceColor','k','EdgeColor','k');
-    patch(car_data_3,'FaceColor','k','EdgeColor','k');
-    patch(car_data_4,'FaceColor','k','EdgeColor','k');
-    patch(car_data_5,'FaceColor','k','EdgeColor','k');
-    patch(car_data_6,'FaceColor','k','EdgeColor','k');
-    patch(car_data_7,'FaceColor','k','EdgeColor','k');
-    patch(car_data_8,'FaceColor','k','EdgeColor','k');
-    patch(car_data_9,'FaceColor','k','EdgeColor','k');
+    patch(meshes(1),'FaceColor','k','EdgeColor','k');
+    patch(meshes(2),'FaceColor','k','EdgeColor','k');
+    patch(meshes(3),'FaceColor','k','EdgeColor','k');
+    patch(meshes(4),'FaceColor','k','EdgeColor','k');
+    patch(meshes(5),'FaceColor','k','EdgeColor','k');
+    patch(meshes(6),'FaceColor','k','EdgeColor','k');
+    patch(meshes(7),'FaceColor','k','EdgeColor','k');
+    patch(meshes(8),'FaceColor','k','EdgeColor','k');
+    patch(meshes(9),'FaceColor','k','EdgeColor','k');
 
-    patch(my_data,'FaceColor','y','EdgeColor','y');
+    patch(meshes(10),'FaceColor','y','EdgeColor','y');
 
     if(n<80)
     axis([-700+(n*4) 100+(n*4) -300 600 0 50]);
@@ -233,17 +204,17 @@ for n=0:1:300
 
      hold on;
 
-    patch(car_data_1,'FaceColor','b','EdgeColor','b');
-    patch(car_data_2,'FaceColor','r','EdgeColor','r');
-    patch(car_data_3,'FaceColor','r','EdgeColor','r');
-    patch(car_data_4,'FaceColor','b','EdgeColor','b');
-    patch(car_data_5,'FaceColor','r','EdgeColor','r');
-    patch(car_data_6,'FaceColor','r','EdgeColor','r');
-    patch(car_data_7,'FaceColor','b','EdgeColor','b');
-    patch(car_data_8,'FaceColor','r','EdgeColor','r');
-    patch(car_data_9,'FaceColor','r','EdgeColor','r');
+    patch(meshes(1),'FaceColor','b','EdgeColor','b');
+    patch(meshes(2),'FaceColor','r','EdgeColor','r');
+    patch(meshes(3),'FaceColor','r','EdgeColor','r');
+    patch(meshes(4),'FaceColor','b','EdgeColor','b');
+    patch(meshes(5),'FaceColor','r','EdgeColor','r');
+    patch(meshes(6),'FaceColor','r','EdgeColor','r');
+    patch(meshes(7),'FaceColor','b','EdgeColor','b');
+    patch(meshes(8),'FaceColor','r','EdgeColor','r');
+    patch(meshes(9),'FaceColor','r','EdgeColor','r');
 
-    patch(my_data,'FaceColor','y','EdgeColor','y');
+    patch(meshes(10),'FaceColor','y','EdgeColor','y');
 
     if(n<80)
     axis([-500+(n*6) 100+(n*6) -300 600 0 100]);
